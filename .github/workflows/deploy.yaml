@@ -1,0 +1,38 @@
+
+name: Deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  push-to-registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/aula-universidad-taller-cicd:latest
+            ghcr.io/${{ github.repository_owner }}/aula-universidad-taller-cicd:${{ github.sha }}
+  deploy:
+    needs: push-to-registry
+    runs-on: ubuntu-latest
+    steps:
+      - name: Avisar a Render
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          IMG: "ghcr.io/${{ github.repository_owner }}/aula-universidad-taller-cicd:latest"
+          LINK: ${{ vars.RENDER_URL}}
+        run: curl --fail -sS --get --data-urlencode "imgURL=$IMG" "$HOOK"
+      - name: Enlace al servicio
+        run: 'echo "[Abrir la aplicación](${{ vars.RENDER_URL }})" >> $GITHUB_STEP_SUMMARY'
